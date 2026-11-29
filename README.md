@@ -1,12 +1,6 @@
-# Our work: Eureka workshop (Chapter 4) and API Gateway workshop (Chapter 5)
+# My work: Eureka workshop (Chapter 4) and API Gateway workshop (Chapter 5)
 
-**Team**
-
-| Name | Work |
-| --- | --- |
-| _First name LAST NAME_ | Eureka server, Candidat, Job |
-| _First name LAST NAME_ | Meeting (Node.js) |
-| _First name LAST NAME_ | Notification (Python) |
+**Student:** Mohamed Ali Ben Lagha (individual work)
 
 - [Workshop 4: Eureka](#workshop-4-eureka)
 - [Workshop 6: API Gateway](#workshop-6-api-gateway)
@@ -18,7 +12,7 @@ with 2 instances of CANDIDAT (8081, 8091) and 2 of MEETING (8083, 8093). The GAT
 
 ![Eureka dashboard](documentation/screenshots/eureka-dashboard.png)
 
-### What we did
+### What I did
 
 | Part | What | Main files |
 | --- | --- | --- |
@@ -102,10 +96,10 @@ The gateway (`backend/gateway`, port **8085**) is now the single entry point: th
 | `/api/notifications/**` | `lb://notification` |
 | `/swagger-ui.html` | unified Swagger portal (Candidat, Job, Meeting, Notification) |
 
-We kept the real paths of our microservices (`/api/candidates/...`) instead of `/candidat/**` from the brief,
+I kept the real paths of the microservices (`/api/candidates/...`) instead of `/candidat/**` from the brief,
 so no `StripPrefix` is needed and the path is the same with or without the gateway.
 
-### What we did
+### What I did
 
 | Part | What | Main files |
 | --- | --- | --- |
@@ -130,7 +124,7 @@ command line: `--spring.profiles.active=static`):
 
 ### Question 2.b: which load balancing algorithm by default?
 
-**Round Robin.** With 2 instances of Candidat (8081 and 8091) and nothing configured, we sent
+**Round Robin.** With 2 instances of Candidat (8081 and 8091) and nothing configured, I sent
 `GET http://localhost:8085/api/candidates/1` six times. The gateway log shows the instances **in turn**,
 one after the other ([full log](documentation/gateway/q2b-round-robin.log)):
 
@@ -213,7 +207,7 @@ CircuitBreaker 'candidatCB' changed state from CLOSED to OPEN
 
 The brief writes the filter in short form, `CircuitBreaker=name=candidatCB,fallbackUri=forward:/fallback/candidat`.
 In a `.properties` file this short form is read by position: the breaker is then named `name=candidatCB` and the
-fallback is never called. We use the long form (`filters[0].name=CircuitBreaker`, `filters[0].args.name=...`,
+fallback is never called. I use the long form (`filters[0].name=CircuitBreaker`, `filters[0].args.name=...`,
 `filters[0].args.fallbackUri=...`). The time limit is raised from 1 s to 5 s, so that a cold Candidat is not cut off.
 
 ### How to run (in this order)
