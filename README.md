@@ -140,6 +140,10 @@ GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
 This is `RoundRobinLoadBalancer`, the default of Spring Cloud LoadBalancer.
 Tip: create the candidate on **both** instances first (each one has its own H2 database), or every other request gets a 404.
 
+**Screenshot:**
+
+![Q2.b Round Robin](documentation/gateway/q2b-round-robin.png)
+
 ### Question 3: other algorithms, and Random for Candidat only
 
 | Algorithm | How it picks the instance | In Spring Cloud LoadBalancer |
@@ -182,6 +186,10 @@ GET /api/meetings/hello -> route MEETING -> instance localhost:8093
 GET /api/meetings/hello -> route MEETING -> instance localhost:8083
 ```
 
+**Screenshot:**
+
+![Q3 Random for Candidat](documentation/gateway/q3-random.png)
+
 ### Part 4: unified Swagger portal and Postman
 
 http://localhost:8085/swagger-ui.html, choose the service in **Select a definition**. The JSON of each service is read
@@ -209,6 +217,10 @@ The brief writes the filter in short form, `CircuitBreaker=name=candidatCB,fallb
 In a `.properties` file this short form is read by position: the breaker is then named `name=candidatCB` and the
 fallback is never called. I use the long form (`filters[0].name=CircuitBreaker`, `filters[0].args.name=...`,
 `filters[0].args.fallbackUri=...`). The time limit is raised from 1 s to 5 s, so that a cold Candidat is not cut off.
+
+**Screenshot:**
+
+![Bonus circuit breaker](documentation/gateway/bonus-circuit-breaker.png)
 
 ### How to run (in this order)
 
