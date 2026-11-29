@@ -1,0 +1,4 @@
+2026-11-29T18:50:37.799+01:00 DEBUG 7180 --- [gateway] [ctor-http-nio-4] i.g.r.c.i.CircuitBreakerStateMachine     : Event STATE_TRANSITION published: 2026-11-29T18:50:37.799246100+01:00[Africa/Lagos]: CircuitBreaker 'candidatCB' changed state from CL
+
+curl http://localhost:8085/api/candidates/1  (Candidat stopped)
+{"message":"Service Candidat temporairement indisponible","degraded":true}  [503]

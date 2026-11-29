@@ -1,0 +1,6 @@
+2026-11-29T18:48:16.935+01:00  INFO 22324 --- [gateway] [ctor-http-nio-4] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+2026-11-29T18:48:17.390+01:00  INFO 22324 --- [gateway] [ctor-http-nio-5] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+2026-11-29T18:48:18.569+01:00  INFO 22324 --- [gateway] [ctor-http-nio-6] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+2026-11-29T18:48:19.037+01:00  INFO 22324 --- [gateway] [ctor-http-nio-7] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+2026-11-29T18:48:20.208+01:00  INFO 22324 --- [gateway] [ctor-http-nio-8] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+2026-11-29T18:48:20.689+01:00  INFO 22324 --- [gateway] [ctor-http-nio-1] e.g.filter.ChosenInstanceLogFilter       : GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081

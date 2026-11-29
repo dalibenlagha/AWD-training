@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "Atelier API Gateway",
+    "description": "Workshop 6 - JobBoard behind the API Gateway (http://localhost:8085). Every request goes through the gateway, never directly to a microservice. Start order: Eureka, microservices, gateway. Run the folders in order: 'Create a candidate' first, so that GET /api/candidates/{id} finds it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://localhost:8085" },
+    { "key": "candidateId", "value": "1" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Answered in less than 3 s', function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Candidat",
+      "item": [
+        {
+          "name": "Create a candidate",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Sara\",\n  \"lastname\": \"Ben Ali\",\n  \"email\": \"sara.{{$timestamp}}@example.com\"\n}"
+            },
+            "url": "{{gateway}}/api/candidates"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('The candidate has an id', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.exist;",
+                  "    pm.collectionVariables.set('candidateId', body.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get all candidates",
+          "request": { "method": "GET", "url": "{{gateway}}/api/candidates" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('The body is a list', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a candidate by id",
+          "request": { "method": "GET", "url": "{{gateway}}/api/candidates/1" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Each Candidat instance has its own H2 database: create the candidate on both instances,",
+                  "// or this request gets a 404 when the load balancer picks the other instance.",
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Candidate 1 is returned', function () { pm.expect(pm.response.json().id).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Job",
+      "item": [
+        {
+          "name": "Get all jobs",
+          "request": { "method": "GET", "url": "{{gateway}}/api/jobs" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('The body is a list', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a job by id",
+          "request": { "method": "GET", "url": "{{gateway}}/api/jobs/1" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Job 1 is returned', function () { pm.expect(pm.response.json().id).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get all categories",
+          "request": { "method": "GET", "url": "{{gateway}}/api/categories" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', function () { pm.response.to.have.status(200); });"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Meeting",
+      "item": [
+        {
+          "name": "Hello",
+          "request": { "method": "GET", "url": "{{gateway}}/api/meetings/hello" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', function () { pm.response.to.have.status(200); });"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notification",
+      "item": [
+        {
+          "name": "Hello",
+          "request": { "method": "GET", "url": "{{gateway}}/api/notifications/hello" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', function () { pm.response.to.have.status(200); });"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Swagger (OpenAPI JSON through the gateway)",
+      "item": [
+        {
+          "name": "Candidat api-docs",
+          "request": { "method": "GET", "url": "{{gateway}}/candidat/v3/api-docs" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('It is an OpenAPI document', function () { pm.expect(pm.response.json().openapi).to.exist; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Job api-docs",
+          "request": { "method": "GET", "url": "{{gateway}}/job/v3/api-docs" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('It is an OpenAPI document', function () { pm.expect(pm.response.json().openapi).to.exist; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

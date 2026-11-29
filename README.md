@@ -1,4 +1,4 @@
-# Our work: Eureka workshop (Chapter 4)
+# Our work: Eureka workshop (Chapter 4) and API Gateway workshop (Chapter 5)
 
 **Team**
 
@@ -8,13 +8,15 @@
 | _First name LAST NAME_ | Meeting (Node.js) |
 | _First name LAST NAME_ | Notification (Python) |
 
+- [Workshop 4: Eureka](#workshop-4-eureka)
+- [Workshop 6: API Gateway](#workshop-6-api-gateway)
+
+## Workshop 4: Eureka
+
 **Eureka dashboard** (http://localhost:8761): CANDIDAT, JOB, MEETING and NOTIFICATION at the same time,
-with 2 instances of MEETING and 2 of NOTIFICATION.
+with 2 instances of CANDIDAT (8081, 8091) and 2 of MEETING (8083, 8093). The GATEWAY of workshop 6 is registered too.
 
 ![Eureka dashboard](documentation/screenshots/eureka-dashboard.png)
-
-> TODO: when everything runs (step 6 below), take the screenshot, save it as
-> `documentation/screenshots/eureka-dashboard.png`, then delete this line.
 
 ### What we did
 
@@ -86,6 +88,147 @@ Tests (no Eureka needed): `npm test` in `meeting`, `pip install -r requirements-
 | Only 1 NOTIFICATION although 2 are running | The 2nd one was started with `uvicorn --port 8094` but without `PORT`, so it told Eureka "8084" | Start it with `$env:PORT=8094; python -m app.main`. |
 | `Activate.ps1 cannot be loaded because running scripts is disabled` | PowerShell security policy | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
 | npm warnings about `request` (deprecated, vulnerabilities) | eureka-js-client uses this old library | Expected for this workshop. Do not run `npm audit fix --force`. |
+
+## Workshop 6: API Gateway
+
+The gateway (`backend/gateway`, port **8085**) is now the single entry point: the client only calls
+`http://localhost:8085/...`, the gateway finds an instance in Eureka and forwards the request.
+
+| Through the gateway | Goes to |
+| --- | --- |
+| `/api/candidates/**`, `/api/addresses/**` | `lb://candidat` (Random, see question 3 + circuit breaker) |
+| `/api/jobs/**`, `/api/categories/**` | `lb://job` |
+| `/api/meetings/**` | `lb://meeting` |
+| `/api/notifications/**` | `lb://notification` |
+| `/swagger-ui.html` | unified Swagger portal (Candidat, Job, Meeting, Notification) |
+
+We kept the real paths of our microservices (`/api/candidates/...`) instead of `/candidat/**` from the brief,
+so no `StripPrefix` is needed and the path is the same with or without the gateway.
+
+### What we did
+
+| Part | What | Main files |
+| --- | --- | --- |
+| 1 | Spring Boot project with the **Gateway** and **Eureka Discovery Client** starters, `@EnableDiscoveryClient` | `backend/gateway/pom.xml`, `GatewayApplication.java` |
+| 2 | **Static** routes (`http://localhost:8081`), method 1 (Java `RouteLocator`) and method 2 (properties) | `config/JavaRoutesConfig.java` (profile `java-static`), `application-static.properties` |
+| 3 | **Dynamic** routes (`lb://candidat`), method 1 and method 2 | `config/JavaRoutesConfig.java` (profile `java-dynamic`), `application-dynamic.properties` (default) |
+| 3 | DEBUG logs + one clear line per request with the chosen instance | `application.properties`, `filter/ChosenInstanceLogFilter.java` |
+| 3 Q3 | **Random** load balancer for Candidat only | `config/LoadBalancerConfig.java`, `loadbalancer/CandidatLoadBalancerConfig.java` |
+| 4 | springdoc in each microservice (already there) + **unified Swagger** in the gateway | `springdoc.swagger-ui.urls` in `application.properties`, `*-DOCS` routes |
+| 4 | **Postman** collection, at least one request per microservice, all through the gateway | `documentation/gateway/Atelier-API-Gateway.postman_collection.json` |
+| Bonus | **Circuit breaker** (Resilience4j) on Candidat, fallback answered by the gateway | `application-dynamic.properties`, `controller/FallbackController.java` |
+
+Choose the routes with a Spring profile (IntelliJ: *Run → Edit Configurations → Active profiles*;
+command line: `--spring.profiles.active=static`):
+
+| Profile | Part | Routes |
+| --- | --- | --- |
+| `dynamic` (default) | 3, method 2 | properties, `lb://` + Eureka |
+| `static` | 2, method 2 | properties, `http://localhost:port` |
+| `java-static` | 2, method 1 | Java `RouteLocator`, `http://localhost:port` |
+| `java-dynamic` | 3, method 1 | Java `RouteLocator`, `lb://` |
+
+### Question 2.b: which load balancing algorithm by default?
+
+**Round Robin.** With 2 instances of Candidat (8081 and 8091) and nothing configured, we sent
+`GET http://localhost:8085/api/candidates/1` six times. The gateway log shows the instances **in turn**,
+one after the other ([full log](documentation/gateway/q2b-round-robin.log)):
+
+```
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+```
+
+This is `RoundRobinLoadBalancer`, the default of Spring Cloud LoadBalancer.
+Tip: create the candidate on **both** instances first (each one has its own H2 database), or every other request gets a 404.
+
+### Question 3: other algorithms, and Random for Candidat only
+
+| Algorithm | How it picks the instance | In Spring Cloud LoadBalancer |
+| --- | --- | --- |
+| **Round Robin** | each instance in turn | default, `RoundRobinLoadBalancer` |
+| **Random** | an instance at random | `RandomLoadBalancer` |
+| Weighted | more requests to the instances with a bigger weight | `ServiceInstanceListSupplier...withWeighted()` |
+| Zone preference | instances of the same zone first | `...withZonePreference()` |
+| Same instance preference / sticky session | the same instance as last time, if still up | `...withSameInstancePreference()`, `withRequestBasedStickySession()` |
+| Health check | only instances whose health check is UP | `...withHealthChecks()` |
+| Least connections, Weighted response time | fewest active requests / fastest instance | not built in (Netflix Ribbon, NGINX, HAProxy) |
+
+**Configuration** (Random applies to `candidat` only, every other service stays Round Robin):
+
+- `config/LoadBalancerConfig.java`: `@LoadBalancerClient(name = "candidat", configuration = CandidatLoadBalancerConfig.class)`.
+- `loadbalancer/CandidatLoadBalancerConfig.java`: returns `new RandomLoadBalancer(factory.getLazyProvider(name, ServiceInstanceListSupplier.class), name)`.
+  This class has **no `@Configuration`** on purpose: otherwise component scanning puts the Random bean in the main
+  context and Random applies to **all** the services.
+- Switched on with `atelier.loadbalancer.candidat=random` in `application.properties`
+  (or program argument `--atelier.loadbalancer.candidat=random`).
+
+**Test** with 2 Candidat instances (8081, 8091) and 2 Meeting instances (8083, 8093)
+([full log](documentation/gateway/q3-random.log)): Candidat is random (8081 five times in a row, then mixed),
+while Meeting still alternates, so Random really applies to Candidat only.
+
+```
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8081
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/candidates/1 -> route CANDIDAT -> instance localhost:8091
+GET /api/meetings/hello -> route MEETING -> instance localhost:8093
+GET /api/meetings/hello -> route MEETING -> instance localhost:8083
+GET /api/meetings/hello -> route MEETING -> instance localhost:8093
+GET /api/meetings/hello -> route MEETING -> instance localhost:8083
+```
+
+### Part 4: unified Swagger portal and Postman
+
+http://localhost:8085/swagger-ui.html, choose the service in **Select a definition**. The JSON of each service is read
+through the gateway (`/candidat/v3/api-docs` → `/v3/api-docs` of one Candidat instance, with the `SetPath` filter).
+
+| Candidat | Job |
+| --- | --- |
+| ![Swagger Candidat](documentation/gateway/swagger-gateway-candidat.png) | ![Swagger Job](documentation/gateway/swagger-gateway-job.png) |
+
+Postman: import [`Atelier-API-Gateway.postman_collection.json`](documentation/gateway/Atelier-API-Gateway.postman_collection.json),
+then *Run collection*. Every request goes to `{{gateway}}` = `http://localhost:8085`, with tests on the status code and the body:
+Candidat (POST, GET list, GET by id), Job (GET list, GET by id, categories), Meeting and Notification (hello), and the api-docs.
+
+### Bonus: circuit breaker
+
+Candidat is stopped, the gateway answers by itself instead of an error, and the circuit goes from `CLOSED` to `OPEN`
+([log](documentation/gateway/bonus-circuit-breaker.log)):
+
+```
+GET http://localhost:8085/api/candidates/1   ->  503 {"message":"Service Candidat temporairement indisponible","degraded":true}
+CircuitBreaker 'candidatCB' changed state from CLOSED to OPEN
+```
+
+The brief writes the filter in short form, `CircuitBreaker=name=candidatCB,fallbackUri=forward:/fallback/candidat`.
+In a `.properties` file this short form is read by position: the breaker is then named `name=candidatCB` and the
+fallback is never called. We use the long form (`filters[0].name=CircuitBreaker`, `filters[0].args.name=...`,
+`filters[0].args.fallbackUri=...`). The time limit is raised from 1 s to 5 s, so that a cold Candidat is not cut off.
+
+### How to run (in this order)
+
+1. Eureka (`backend/eureka`), port 8761.
+2. Candidat ×2 (8081, and 8091 with `-Dserver.port=8091`), Job (8082, MySQL), Meeting ×2 (8083, `$env:PORT=8093`), Notification (8084).
+3. Gateway: run `GatewayApplication` (`backend/gateway`), port 8085. Wait about 10 s for it to read Eureka.
+4. Test: http://localhost:8085/api/jobs/1, http://localhost:8085/swagger-ui.html, the Postman collection.
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| `503 Service Unavailable` from the gateway right after start | The gateway has not read the registry yet, or the service is not registered | Wait 10–30 s, check the Eureka dashboard. |
+| Every other `GET /api/candidates/1` is 404 | Each Candidat instance has its own H2 database | Create the candidate on 8081 **and** 8091 (directly on each port). |
+| Job does not start: `Communications link failure` | MySQL is not on port 3306 | XAMPP may use another port (3307): run Job with `--spring.datasource.url=jdbc:mysql://localhost:3307/job_db`. |
+| In the unified Swagger, *Try it out* calls `localhost:8081`, not the gateway | `OpenApiConfig` of Candidat/Job declares `http://localhost:<port>` as the server | Normal for this workshop; to go through the gateway, use Postman. |
 
 ---
 
